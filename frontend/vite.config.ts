@@ -34,7 +34,7 @@ export default defineConfig({
   ],
   server: {
     host: '0.0.0.0',
-    port: 12000,
+    port: 5173,
     cors: true
   },
   preview: {

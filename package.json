@@ -90,5 +90,8 @@
     "windows95"
   ],
   "author": "Tunova Team",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "http-proxy": "^1.18.1"
+  }
 }
