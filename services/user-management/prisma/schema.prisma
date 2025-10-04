@@ -1,0 +1,232 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String   @unique
+  firstName String?
+  lastName  String?
+  avatar    String?
+  
+  // Authentication
+  password     String?
+  emailVerified DateTime?
+  isActive     Boolean @default(true)
+  
+  // OAuth
+  googleId     String?
+  
+  // Two-Factor Authentication
+  twoFactorSecret    String?
+  twoFactorEnabled   Boolean @default(false)
+  backupCodes        String[]
+  
+  // Profile
+  bio          String?
+  website      String?
+  location     String?
+  timezone     String?
+  language     String @default("es")
+  
+  // Preferences
+  theme                String @default("retro")
+  emailNotifications   Boolean @default(true)
+  pushNotifications    Boolean @default(true)
+  marketingEmails      Boolean @default(false)
+  
+  // Subscription
+  subscriptionTier     SubscriptionTier @default(FREE)
+  subscriptionStatus   SubscriptionStatus @default(ACTIVE)
+  subscriptionId       String?
+  customerId           String? // Stripe customer ID
+  
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lastLoginAt DateTime?
+  
+  // Relations
+  sessions         Session[]
+  refreshTokens    RefreshToken[]
+  subscriptions    Subscription[]
+  paymentMethods   PaymentMethod[]
+  invoices         Invoice[]
+  apiKeys          ApiKey[]
+  auditLogs        AuditLog[]
+  
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  userAgent String?
+  ipAddress String?
+  location  String?
+  isActive  Boolean  @default(true)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("sessions")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("refresh_tokens")
+}
+
+model Subscription {
+  id                String             @id @default(cuid())
+  userId            String
+  tier              SubscriptionTier
+  status            SubscriptionStatus
+  stripeSubscriptionId String?         @unique
+  stripePriceId     String?
+  
+  // Billing
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean @default(false)
+  canceledAt         DateTime?
+  
+  // Usage tracking
+  campaignsUsed      Int @default(0)
+  campaignsLimit     Int @default(0)
+  artistsTracked     Int @default(0)
+  artistsLimit       Int @default(0)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("subscriptions")
+}
+
+model PaymentMethod {
+  id               String  @id @default(cuid())
+  userId           String
+  stripePaymentMethodId String @unique
+  type             String  // card, bank_account, etc.
+  brand            String? // visa, mastercard, etc.
+  last4            String?
+  expiryMonth      Int?
+  expiryYear       Int?
+  isDefault        Boolean @default(false)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("payment_methods")
+}
+
+model Invoice {
+  id                String        @id @default(cuid())
+  userId            String
+  stripeInvoiceId   String        @unique
+  subscriptionId    String?
+  
+  // Invoice details
+  number            String?
+  status            InvoiceStatus
+  amount            Int           // Amount in cents
+  currency          String        @default("usd")
+  tax               Int?          // Tax amount in cents
+  
+  // Dates
+  invoiceDate       DateTime
+  dueDate           DateTime?
+  paidAt            DateTime?
+  
+  // URLs
+  hostedInvoiceUrl  String?
+  invoicePdf        String?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("invoices")
+}
+
+model ApiKey {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  key         String   @unique
+  permissions String[] // Array of permissions
+  isActive    Boolean  @default(true)
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("api_keys")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String   // login, logout, profile_update, etc.
+  resource  String?  // user, subscription, etc.
+  resourceId String?
+  details   Json?    // Additional details about the action
+  ipAddress String?
+  userAgent String?
+  
+  createdAt DateTime @default(now())
+  
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  @@map("audit_logs")
+}
+
+enum SubscriptionTier {
+  FREE
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  INACTIVE
+  CANCELED
+  PAST_DUE
+  UNPAID
+  TRIALING
+}
+
+enum InvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+  UNCOLLECTIBLE
+}
